@@ -305,4 +305,416 @@ function renderMethod(){const c=D.cost,s=D.summary,u=s.unit_costs;
 function renderAll(){({delivery:renderDelivery,routes:renderRoutes,churn:renderChurn,winback:renderWin,method:renderMethod})[cur]()}
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',renderAll);
 showTab(TABS.some(t=>t[0]===cur)?cur:'delivery');
-</script></body></html>"""
+</script><!-- FILMKIT:BEGIN (story films and motion; generated from filmkit.js) -->
+<script>
+/* FilmKit: narrated story films on a canvas, plus motion for the dashboard around them.
+   Films are scripted scenes in three acts, drawn frame by frame; captions, a browser narrator voice and
+   Web Audio sound (no audio files), and an optional .webm export through the artifact's downloads capability.
+   Motion: sections rise in, figures count up, bars and charts draw themselves. Both respect reduced motion. */
+(function () {
+  const FK = window.FilmKit = {};
+  const W = 960, H = 540;
+  const ease = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
+  const out3 = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+  const seg = (t, a, b) => ease((t - a) / (b - a));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) { return false; } };
+
+  /* ------------------------------------------------------------ drawing kit handed to every scene */
+  function kit(T) {
+    const K = { W, H, T, ease, out3, seg, lerp };
+    K.font = (size, weight = 600, face = "body") => `${weight} ${size}px ${face === "head" ? T.head : T.body}`;
+    K.text = (g, s, x, y, o = {}) => { g.save(); g.globalAlpha *= o.alpha ?? 1; g.fillStyle = o.color || T.ink; g.font = K.font(o.size || 20, o.weight || 600, o.face);
+      g.textAlign = o.align || "left"; g.textBaseline = o.base || "alphabetic"; if (o.track) g.letterSpacing = o.track + "px"; g.fillText(s, x, y, o.max || 2000); g.restore(); };
+    K.wrap = (g, s, x, y, max, lh, o = {}) => { g.save(); g.font = K.font(o.size || 20, o.weight || 500, o.face); const words = String(s).split(" "); let line = "", n = 0;
+      words.forEach(w => { if (g.measureText(line + w).width > max && line) { K.text(g, line.trim(), x, y + n * lh, o); n++; line = ""; } line += w + " "; });
+      K.text(g, line.trim(), x, y + n * lh, o); g.restore(); return n + 1; };
+    K.rr = (g, x, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    K.card = (g, x, y, w, h, o = {}) => { g.save(); g.globalAlpha *= o.alpha ?? 1; if (o.shadow !== false) { g.shadowColor = "rgba(0,0,0,.28)"; g.shadowBlur = 24; g.shadowOffsetY = 8; }
+      K.rr(g, x, y, w, h, o.r ?? 14); g.fillStyle = o.fill || T.card; g.fill(); g.shadowColor = "transparent"; if (o.stroke) { g.strokeStyle = o.stroke; g.lineWidth = o.lw || 1.5; g.stroke(); } g.restore(); };
+    K.bg = (g, t, a = T.bg[0], b = T.bg[1]) => { const gr = g.createLinearGradient(0, 0, W * .4, H); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      const v = g.createRadialGradient(W / 2, H * .45, H * .2, W / 2, H * .5, W * .75); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.42)"); g.fillStyle = v; g.fillRect(0, 0, W, H);
+      g.save(); g.globalAlpha = .06; g.strokeStyle = T.ink; g.lineWidth = 1; for (let i = 0; i < 9; i++) { const y = ((i * 71 + t * 8) % (H + 60)) - 30; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(W * .3, y - 26, W * .6, y + 26, W, y - 8); g.stroke(); } g.restore(); };
+    K.num = (v, o = {}) => { const d = o.d ?? 0, s = Math.abs(v).toLocaleString("en-CA", { minimumFractionDigits: d, maximumFractionDigits: d }); return (v < 0 ? "−" : "") + (o.pre || "") + s + (o.suf || ""); };
+    K.count = (t, a, b, from, to) => lerp(from, to, out3((t - a) / (b - a)));
+    K.big = (g, s, x, y, o = {}) => K.text(g, s, x, y, { size: o.size || 72, weight: 700, face: "head", color: o.color || T.accent, align: o.align || "left", alpha: o.alpha });
+    K.label = (g, s, x, y, o = {}) => K.text(g, String(s).toUpperCase(), x, y, { size: o.size || 13, weight: 700, color: o.color || T.muted, align: o.align, alpha: o.alpha, track: 2 });
+    K.bar = (g, x, y, w, h, frac, color, track = "rgba(255,255,255,.10)") => { K.rr(g, x, y, w, h, h / 2); g.fillStyle = track; g.fill(); if (frac > 0) { K.rr(g, x, y, Math.max(h, w * Math.min(1, frac)), h, h / 2); g.fillStyle = color; g.fill(); } };
+    K.ring = (g, x, y, r, color, a = 1, lw = 2) => { g.save(); g.globalAlpha *= a; g.strokeStyle = color; g.lineWidth = lw; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 6.283); g.stroke(); g.restore(); };
+    K.dot = (g, x, y, r, color, a = 1) => { g.save(); g.globalAlpha *= a; g.fillStyle = color; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 6.283); g.fill(); g.restore(); };
+    K.arc = (g, cx, cy, r, frac, color, lw = 18, track = "rgba(255,255,255,.12)") => { g.save(); g.lineCap = "round"; g.lineWidth = lw; g.strokeStyle = track; g.beginPath(); g.arc(cx, cy, r, Math.PI, 2 * Math.PI); g.stroke();
+      if (frac > 0) { g.strokeStyle = color; g.beginPath(); g.arc(cx, cy, r, Math.PI, Math.PI * (1 + Math.min(1, frac))); g.stroke(); } g.restore(); };
+    K.check = (g, x, y, s = 1, color = T.good) => { g.save(); g.translate(x, y); g.scale(s, s); K.dot(g, 0, 0, 24, color); g.strokeStyle = "#fff"; g.lineWidth = 5; g.lineCap = "round"; g.lineJoin = "round"; g.beginPath(); g.moveTo(-10, 0); g.lineTo(-3, 8); g.lineTo(11, -8); g.stroke(); g.restore(); };
+    K.person = (g, x, y, s = 1, color = T.ink, o = {}) => { g.save(); g.translate(x, y); g.scale(s, s); g.globalAlpha *= o.alpha ?? 1; g.fillStyle = color; g.strokeStyle = color; g.lineCap = "round";
+      const w = o.walk ? Math.sin(o.walk) * 5 : 0; g.lineWidth = 5; g.beginPath(); g.moveTo(-3, -14); g.lineTo(-5 + w, 0); g.moveTo(3, -14); g.lineTo(5 - w, 0); g.stroke();
+      K.rr(g, -8, -34, 16, 22, 7); g.fill(); g.beginPath(); g.arc(0, -42, 7, 0, 6.283); g.fill(); if (o.hat) { g.fillStyle = o.hat; g.beginPath(); g.arc(0, -44, 8, Math.PI, 0); g.fill(); g.fillRect(-10, -45, 20, 3); } g.restore(); };
+    K.doc = (g, x, y, w, h, o = {}) => { g.save(); g.globalAlpha *= o.alpha ?? 1; if (o.rot) { g.translate(x + w / 2, y + h / 2); g.rotate(o.rot); g.translate(-x - w / 2, -y - h / 2); }
+      g.shadowColor = "rgba(0,0,0,.3)"; g.shadowBlur = 14; g.shadowOffsetY = 4; g.fillStyle = o.fill || "#fbf6ea"; K.rr(g, x, y, w, h, 4); g.fill(); g.shadowColor = "transparent";
+      g.fillStyle = o.line || "rgba(60,40,30,.22)"; for (let k = 0; k < (o.lines ?? 6); k++) g.fillRect(x + w * .12, y + h * .2 + k * h * .1, w * (k % 3 === 2 ? .5 : .76), Math.max(2, h * .025));
+      if (o.seal) { K.dot(g, x + w * .78, y + h * .82, w * .1, o.seal); K.ring(g, x + w * .78, y + h * .82, w * .07, "rgba(255,255,255,.5)", 1, 1.5); } g.restore(); };
+    K.house = (g, x, y, s = 1, color = T.ink, o = {}) => { g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = color; g.globalAlpha *= o.alpha ?? 1; g.fillRect(-16, -22, 32, 22);
+      g.beginPath(); g.moveTo(-20, -20); g.lineTo(0, -38); g.lineTo(20, -20); g.closePath(); g.fill(); g.fillStyle = o.door || "rgba(0,0,0,.35)"; g.fillRect(-4, -12, 8, 12); g.restore(); };
+    K.mailbox = (g, x, y, s = 1, color = T.accent) => { g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(-3, -10, 6, 10); g.fillStyle = color;
+      K.rr(g, -26, -58, 52, 48, 6); g.fill(); g.fillStyle = "rgba(255,255,255,.35)"; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) g.fillRect(-22 + c * 11.5, -53 + r * 14, 9, 10); g.restore(); };
+    K.phone = (g, x, y, s = 1, color = T.ink, glow = 0, gc = T.accent) => { g.save(); g.translate(x, y); g.scale(s, s);
+      if (glow > 0) { const r = g.createRadialGradient(0, -18, 2, 0, -18, 46); r.addColorStop(0, gc); r.addColorStop(1, "rgba(0,0,0,0)"); g.globalAlpha = glow; g.fillStyle = r; g.fillRect(-50, -70, 100, 100); g.globalAlpha = 1; }
+      g.fillStyle = color; K.rr(g, -11, -38, 22, 40, 4); g.fill(); g.fillStyle = glow > 0 ? gc : "rgba(255,255,255,.25)"; g.fillRect(-8, -34, 16, 28); g.restore(); };
+    K.factory = (g, x, y, s = 1, color = T.ink, o = {}) => { g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = color; g.beginPath(); g.moveTo(-70, 0); g.lineTo(-70, -40); g.lineTo(-40, -58); g.lineTo(-40, -40);
+      g.lineTo(-10, -58); g.lineTo(-10, -40); g.lineTo(20, -58); g.lineTo(20, -40); g.lineTo(70, -40); g.lineTo(70, 0); g.closePath(); g.fill(); g.fillRect(40, -86, 12, 48);
+      if (o.smoke) { for (let k = 0; k < 4; k++) K.dot(g, 46 + Math.sin(o.smoke + k) * 6 + k * 6, -96 - k * 14 - (o.smoke * 10 % 14), 8 + k * 2, "rgba(220,226,232,.25)"); }
+      g.fillStyle = o.win || "rgba(255,255,255,.18)"; for (let k = 0; k < 5; k++) g.fillRect(-60 + k * 26, -28, 16, 12); g.restore(); };
+    K.coin = (g, x, y, r = 12, color = T.gold) => { K.dot(g, x, y, r, color); K.ring(g, x, y, r * .68, "rgba(255,255,255,.55)", 1, 1.5); };
+    K.pin = (g, x, y, s = 1, color = T.accent) => { g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = color; g.beginPath(); g.arc(0, -18, 10, Math.PI * .85, Math.PI * .15); g.lineTo(0, 0); g.closePath(); g.fill(); K.dot(g, 0, -18, 4, "rgba(255,255,255,.85)"); g.restore(); };
+    K.stamp = (g, s, x, y, color, k, rot = -.12) => { if (k <= 0) return; g.save(); g.translate(x, y); g.rotate(rot); const sc = 1 + 1.4 * (1 - out3(k)); g.scale(sc, sc); g.globalAlpha *= Math.min(1, k * 1.6);
+      g.font = K.font(24, 800); const w = g.measureText(s).width + 34; g.strokeStyle = color; g.lineWidth = 4; K.rr(g, -w / 2, -24, w, 48, 8); g.stroke(); K.text(g, s, 0, 9, { size: 24, weight: 800, color, align: "center", track: 2 }); g.restore(); };
+    K.grid = (g, n, cols, x, y, gap, r, colorFn, alphaFn) => { for (let i = 0; i < n; i++) { const c = i % cols, rw = Math.floor(i / cols); K.dot(g, x + c * gap, y + rw * gap, r, colorFn(i), alphaFn ? alphaFn(i) : 1); } };
+    K.rand = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+    return K;
+  }
+
+  /* ------------------------------------------------------------ sound: synthesised with Web Audio */
+  const SND = { ctx: null, on: true, voice: true };
+  try { const s = JSON.parse(localStorage.getItem("fk.sound") || "{}"); SND.on = s.on !== false; SND.voice = s.voice !== false; } catch (_) {}
+  function audioInit(T) {
+    if (SND.ctx) { if (SND.ctx.state === "suspended") SND.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const a = new AC(), out = a.createGain(); out.gain.value = SND.on ? .8 : 0; out.connect(a.destination);
+    SND.rec = a.createMediaStreamDestination ? a.createMediaStreamDestination() : null; if (SND.rec) out.connect(SND.rec);
+    const buf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const noise = () => { const s = a.createBufferSource(); s.buffer = buf; s.loop = true; s.start(); return s; };
+    const filt = (type, f, q = 1) => { const b = a.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+    // a soft pad: root, fifth and octave through a slow low-pass, plus a breath of filtered air
+    const padG = a.createGain(); padG.gain.value = 0; const lp = filt("lowpass", 900, .6); lp.connect(padG); padG.connect(out);
+    const root = T.root || 196; SND.oscs = [[1, "sine", .5], [1.5, "triangle", .16], [2, "sine", .22], [1.004, "sine", .35]].map(([m, ty, v]) => { const o = a.createOscillator(), g = a.createGain(); o.type = ty; o.frequency.value = root * m; g.gain.value = v; o.connect(g); g.connect(lp); o.start(); return { o, m }; });
+    const air = a.createGain(); air.gain.value = 0; const n = noise(), bp = filt("bandpass", 700, .5); n.connect(bp); bp.connect(air); air.connect(out);
+    const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = .08; lg.gain.value = 280; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
+    Object.assign(SND, { ctx: a, out, noise, filt, padG, air, root });
+  }
+  function tone(f, dur, type = "sine", vol = .18, f2 = null, when = 0) {
+    const a = SND.ctx; if (!a) return; const t0 = a.currentTime + when, o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + .012); g.gain.exponentialRampToValueAtTime(.001, t0 + dur);
+    o.connect(g); g.connect(SND.out); o.start(t0); o.stop(t0 + dur + .05);
+  }
+  function burst(type, f, dur, vol = .4) { const a = SND.ctx; if (!a) return; const t0 = a.currentTime, s = SND.noise(), fl = SND.filt(type, f, .7), g = a.createGain();
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + dur); s.connect(fl); fl.connect(g); g.connect(SND.out); s.stop(t0 + dur + .05); }
+  const CUE = {
+    chime: () => [523, 659, 784, 1047].forEach((f, k) => tone(f, .7, "sine", .13, null, k * .11)),
+    resolve: () => [392, 494, 587, 784].forEach((f, k) => tone(f, 1.4, "sine", .11, null, k * .09)),
+    tick: () => tone(1900, .04, "square", .04),
+    pop: () => tone(660, .14, "sine", .16, 990),
+    ping: () => { tone(1320, .35, "sine", .12); tone(1980, .25, "sine", .05, null, .03); },
+    coin: () => { tone(988, .09, "square", .07); tone(1319, .4, "square", .07, null, .08); },
+    whoosh: () => burst("bandpass", 900, 1.1, .3),
+    thud: () => { tone(80, .5, "sine", .5, 38); burst("lowpass", 260, .3, .4); },
+    stamp: () => { tone(110, .25, "sine", .45, 55); burst("lowpass", 900, .14, .5); },
+    page: () => burst("highpass", 2600, .22, .22),
+    type: () => { for (let k = 0; k < 6; k++) tone(2200 + k * 40, .025, "square", .03, null, k * .07); },
+    rise: () => tone(220, 1.6, "sawtooth", .04, 880),
+    drop: () => tone(660, 1.0, "triangle", .08, 160),
+    engine: () => { tone(55, 1.4, "sawtooth", .07, 70); burst("lowpass", 180, 1.2, .25); },
+  };
+  function audioFrame(film, t, playing, prevT) {
+    const a = SND.ctx; if (!a) return; const now = a.currentTime, live = playing && SND.on;
+    const bed = live ? (film.bed ? film.bed(t) : { pad: .7 }) : {};
+    SND.padG.gain.setTargetAtTime((bed.pad ?? .7) * (live ? .11 : 0), now, .4);
+    SND.air.gain.setTargetAtTime((bed.air || 0) * .12, now, .3);
+    const act = t < film.b[0] ? 0 : t < film.b[1] ? 1 : 2, mul = [1, 0.891, 1.122][act];   // tension in act two, lift in act three
+    SND.oscs.forEach(({ o, m }) => o.frequency.setTargetAtTime(SND.root * m * mul, now, .5));
+    if (!live) return;
+    (film.cues || []).forEach(([c, k]) => { if (prevT < c && t >= c && CUE[k]) CUE[k](); });
+    if (bed.tick && Math.floor(t * bed.tick) !== Math.floor(prevT * bed.tick)) CUE.tick();
+  }
+  function saveSnd() { try { localStorage.setItem("fk.sound", JSON.stringify({ on: SND.on, voice: SND.voice })); } catch (_) {} }
+
+  /* ------------------------------------------------------------ the player */
+  const TTS = window.speechSynthesis;
+  function pickVoice() { const vs = TTS ? TTS.getVoices() : []; return vs.find(v => /en[-_](CA|GB)/i.test(v.lang) && /natural|google|online/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang)) || null; }
+
+  FK.mount = function (cfg) {
+    const T = Object.assign({ ink: "#f4f1ea", muted: "rgba(244,241,234,.66)", card: "rgba(255,255,255,.07)", head: "Georgia, serif", body: "Arial, sans-serif", good: "#3fbf8a", bad: "#e2566b", gold: "#d9b45f", accent: "#d9b45f" }, cfg.theme);
+    const K = kit(T), films = cfg.films.map(f => Object.assign({ len: 24, b: [8, 16] }, f));
+    const ui = cfg.ui || {};
+    const css = `
+.fk-section{display:none}
+body.fk-on .fk-section{display:block!important}
+body.fk-on ${cfg.panels}{display:none!important}
+.fk-grid{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px;align-items:start}
+@media (max-width:900px){.fk-grid{grid-template-columns:minmax(0,1fr)}}
+.fk-stage{background:${ui.surface};border:1px solid ${ui.line};border-radius:${ui.radius || "12px"};padding:12px;min-width:0}
+.fk-stage canvas{display:block;width:100%;height:auto;border-radius:${ui.radius || "10px"};background:${T.bg[1]}}
+.fk-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.fk-ctl button{font:600 13px ${ui.font || "inherit"};border:1px solid ${ui.line};background:${ui.surface};color:${ui.ink};border-radius:999px;padding:8px 13px;cursor:pointer}
+.fk-ctl button.p{background:${ui.accent};border-color:${ui.accent};color:${ui.onAccent || "#fff"}}
+.fk-ctl input[type=range]{flex:1 1 160px;min-width:120px;accent-color:${ui.accent}}
+.fk-note{font-size:13px;color:${ui.muted};margin:8px 2px 0}
+.fk-list{display:grid;gap:10px;min-width:0}
+.fk-list button{display:grid;gap:3px;text-align:left;font:inherit;border:1px solid ${ui.line};background:${ui.surface};color:${ui.ink};border-radius:${ui.radius || "12px"};padding:12px 14px;cursor:pointer;transition:transform .2s,box-shadow .2s}
+.fk-list button:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.12)}
+.fk-list button[aria-pressed=true]{border-color:${ui.accent};box-shadow:inset 4px 0 0 ${ui.accent}}
+.fk-list b{font:600 16px ${ui.head || "inherit"}}
+.fk-list span{font-size:12.5px;color:${ui.muted}}
+.fk-acts{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.fk-acts i{font:700 11px/1 ${ui.font || "inherit"};letter-spacing:.12em;text-transform:uppercase;padding:6px 9px;border-radius:999px;font-style:normal;color:#fff}
+`;
+    const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
+
+    const sec = document.createElement("section"); sec.id = "films"; sec.className = "fk-section " + (cfg.sectionClass || "");
+    sec.innerHTML = `${cfg.head}
+<div class="fk-acts">${T.acts.map((a, k) => `<i style="background:${T.actColors[k]}">${k + 1} · ${a}</i>`).join("")}</div>
+<div class="fk-grid"><div class="fk-stage"><canvas width="${W}" height="${H}" aria-label="Story film"></canvas>
+<div class="fk-ctl"><button class="p" data-a="play">▶ Play</button><button data-a="restart">⟲ Restart</button><input type="range" min="0" max="1000" value="0" aria-label="Film position">
+<button data-a="sound" aria-pressed="true"></button><button data-a="voice" aria-pressed="true"></button><button data-a="save" hidden>Save as video</button></div>
+<p class="fk-note"></p></div><div class="fk-list"></div></div>`;
+    cfg.before ? cfg.parent.insertBefore(sec, cfg.before) : cfg.parent.appendChild(sec);
+    const cv = sec.querySelector("canvas"), g = cv.getContext("2d"), seek = sec.querySelector("input"), note = sec.querySelector(".fk-note"), list = sec.querySelector(".fk-list");
+    const btn = a => sec.querySelector(`[data-a="${a}"]`);
+    let film = films[0], ft = 0, playing = false, last = 0, prevT = 0, spoken = -1, recording = false, raf = 0;
+
+    function paintCtl() { btn("play").textContent = playing ? "❚❚ Pause" : "▶ Play"; btn("sound").textContent = SND.on ? "🔊 Sound" : "🔇 Sound off"; btn("sound").setAttribute("aria-pressed", SND.on);
+      btn("voice").textContent = SND.voice ? "🗣 Narrator" : "🤐 Narrator off"; btn("voice").setAttribute("aria-pressed", SND.voice); if (!TTS) { btn("voice").disabled = true; btn("voice").title = "This browser has no speech voice"; } }
+    function listFilms() { list.innerHTML = films.map(f => `<button data-f="${f.id}" aria-pressed="${f === film}"><b>${f.title}</b><span>${f.sub}</span></button>`).join("");
+      list.querySelectorAll("button").forEach(b => b.onclick = () => choose(b.dataset.f, true)); note.textContent = `${film.title}: ${film.len} seconds in three acts.`; }
+    function frame() {
+      const t = Math.min(ft, film.len - .001), a = t < film.b[0] ? 0 : t < film.b[1] ? 1 : 2;
+      g.save(); g.clearRect(0, 0, W, H); film.draw(g, t, K); g.restore();
+      // dip between acts
+      const d = Math.min(...[0, ...film.b].map(b => Math.abs(t - b))); if (d < .35) { g.fillStyle = `rgba(0,0,0,${.45 * (1 - d / .35)})`; g.fillRect(0, 0, W, H); }
+      // title strip
+      g.save(); const tg = g.createLinearGradient(0, 0, 0, 64); tg.addColorStop(0, "rgba(0,0,0,.55)"); tg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = tg; g.fillRect(0, 0, W, 64);
+      K.label(g, T.brand, 22, 30, { color: T.accent, size: 12 }); K.text(g, film.title, 22, 52, { size: 19, face: "head", color: T.ink, weight: 600 }); g.restore();
+      // caption band
+      g.save(); const cg = g.createLinearGradient(0, H - 120, 0, H); cg.addColorStop(0, "rgba(0,0,0,0)"); cg.addColorStop(.35, "rgba(0,0,0,.62)"); cg.addColorStop(1, "rgba(0,0,0,.78)"); g.fillStyle = cg; g.fillRect(0, H - 120, W, 120);
+      const chipW = 30 + T.acts[a].length * 9.5; K.rr(g, 22, H - 86, chipW, 24, 12); g.fillStyle = T.actColors[a]; g.fill(); K.text(g, T.acts[a].toUpperCase(), 22 + chipW / 2, H - 69, { size: 12, weight: 800, color: "#fff", align: "center", track: 1.5 });
+      const ca = Math.min(1, (t - [0, ...film.b][a]) / .5); K.wrap(g, film.acts[a], 34 + chipW, H - 68, W - 70 - chipW, 24, { size: 17, weight: 500, color: T.ink, alpha: ca }); g.restore();
+      // progress with act marks
+      g.fillStyle = "rgba(255,255,255,.14)"; g.fillRect(0, H - 4, W, 4); g.fillStyle = T.actColors[a]; g.fillRect(0, H - 4, W * t / film.len, 4);
+      film.b.forEach(b => { g.fillStyle = "rgba(0,0,0,.6)"; g.fillRect(W * b / film.len - 1, H - 4, 2, 4); });
+      seek.value = Math.round(1000 * t / film.len);
+    }
+    function narrate(a) { if (!TTS || !SND.voice || recording) return; TTS.cancel();
+      const u = new SpeechSynthesisUtterance((a === 0 ? film.title + ". " : "") + (film.say ? film.say[a] : film.acts[a])); const v = pickVoice(); if (v) u.voice = v; u.lang = v ? v.lang : "en-CA"; u.rate = 1; TTS.speak(u); }
+    function hush() { if (TTS) TTS.cancel(); spoken = -1; }
+    function loop(ts) {
+      if (playing) { let nt = ft + Math.min(.1, (ts - last) / 1000);
+        const bound = [...film.b, film.len].find(b => ft < b) || film.len;
+        if (TTS && SND.voice && !recording && TTS.speaking && nt >= bound - .04) nt = Math.max(ft, bound - .04);   // hold while the narrator finishes
+        ft = nt; if (ft >= film.len) { ft = film.len; playing = false; paintCtl(); }
+        const a = ft < film.b[0] ? 0 : ft < film.b[1] ? 1 : 2; if (playing && a !== spoken) { spoken = a; narrate(a); } }
+      last = ts; const t = Math.min(ft, film.len - .001); frame(); audioFrame(film, t, playing, prevT); prevT = t;
+      raf = document.body.classList.contains("fk-on") ? requestAnimationFrame(loop) : 0; if (!raf) { pause(); }
+    }
+    function run() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } }
+    function play() { audioInit(T); if (ft >= film.len) { ft = 0; prevT = 0; } playing = true; paintCtl(); run(); }
+    function pause() { playing = false; hush(); if (SND.ctx) audioFrame(film, ft, false, ft); paintCtl(); }
+    function choose(id, autoplay) { hush(); film = films.find(f => f.id === id) || films[0]; ft = 0; prevT = 0; listFilms(); frame(); if (autoplay && !reduced()) play(); else pause(); }
+    btn("play").onclick = () => playing ? pause() : play();
+    btn("restart").onclick = () => { hush(); ft = 0; prevT = 0; play(); };
+    seek.oninput = () => { pause(); ft = film.len * seek.value / 1000; prevT = ft; frame(); };
+    btn("sound").onclick = () => { audioInit(T); SND.on = !SND.on; if (SND.out) SND.out.gain.setTargetAtTime(SND.on ? .8 : 0, SND.ctx.currentTime, .05); saveSnd(); paintCtl(); };
+    btn("voice").onclick = () => { SND.voice = !SND.voice; if (!SND.voice) hush(); saveSnd(); paintCtl(); };
+    if (TTS) TTS.getVoices();
+    // video export only where the page can hand a file to the viewer
+    (async () => { try { const dl = window.claude && await window.claude.use("downloads"); if (!dl || !cv.captureStream || typeof MediaRecorder === "undefined") return; const b = btn("save"); b.hidden = false;
+      b.onclick = async () => { audioInit(T); const stream = cv.captureStream(30); if (SND.rec && SND.on) SND.rec.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
+        const type = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(m => MediaRecorder.isTypeSupported(m)); const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 5e6 }), chunks = [];
+        rec.ondataavailable = e => e.data.size && chunks.push(e.data); const done = new Promise(r => rec.onstop = r);
+        hush(); recording = true; ft = 0; prevT = 0; play(); b.disabled = true; rec.start(250); note.textContent = "Recording the picture and sound. The narrator voice comes from your browser and can't be recorded.";
+        const tk = setInterval(() => { b.textContent = `Recording… ${Math.max(0, Math.ceil(film.len - ft))} s`; if (ft >= film.len || !playing) { clearInterval(tk); rec.stop(); } }, 200);
+        await done; recording = false; b.disabled = false; b.textContent = "Save as video";
+        try { await dl.save({ filename: `${cfg.slug}-${film.id}.webm`, data: new Blob(chunks, { type: "video/webm" }) }); note.textContent = "Video saved."; }
+        catch (e) { note.textContent = e && e.code === "declined" ? "Save cancelled." : "Couldn't save the video here."; } }; } catch (_) {} })();
+
+    // the tab: opening it hides the app's own panels without touching the app's own tab logic
+    const item = cfg.makeTab(); cfg.nav.appendChild(item);
+    function open(push) { document.body.classList.add("fk-on"); cfg.activate(item, true); cfg.others().forEach(o => cfg.activate(o, false));
+      if (push) { try { history.replaceState(null, "", "#films"); } catch (_) {} } if (!raf) { listFilms(); paintCtl(); frame(); } run(); FK.reveal && FK.reveal(sec);
+      sec.scrollIntoView && cfg.scroll !== false && window.scrollY > (cfg.nav.getBoundingClientRect().top + window.scrollY) && cfg.nav.scrollIntoView({ block: "start" }); }
+    function close() { if (!document.body.classList.contains("fk-on")) return; document.body.classList.remove("fk-on"); cfg.activate(item, false); pause(); }
+    item.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); open(true); });
+    cfg.nav.addEventListener("click", e => { if (!item.contains(e.target) && e.target.closest(cfg.tabSel)) close(); }, true);
+    addEventListener("hashchange", () => location.hash === "#films" ? open(false) : close());
+    paintCtl(); listFilms(); frame();
+    if (location.hash === "#films") setTimeout(() => open(false), 0);
+    FK.open = open; FK.close = close;
+  };
+
+  /* ------------------------------------------------------------ motion for the dashboard itself */
+  FK.motion = function (cfg) {
+    if (reduced() || !Element.prototype.animate) return;
+    const E = "cubic-bezier(.2,.7,.2,1)", seen = new WeakMap();
+    const parseNum = s => { const m = String(s).match(/^([^\d−-]{0,3})([−-]?)(\d[\d,]*\.?\d*)(\D{0,14})$/); if (!m) return null;
+      const raw = m[3].replace(/,/g, ""), d = (raw.split(".")[1] || "").length; return { pre: m[1] + (m[2] ? "−" : ""), v: parseFloat(raw), d, comma: m[3].includes(","), suf: m[4] }; };
+    function countUp(el, delay) { const txt = el.textContent.trim(); if (seen.get(el) === txt || el.children.length > 1) return; const p = parseNum(txt); if (!p || !isFinite(p.v) || p.v === 0) return;
+      seen.set(el, txt); const t0 = performance.now() + delay, dur = 1100; let wrote = el.textContent;
+      const step = now => { if (el.textContent !== wrote) return;                // the app changed it meanwhile: leave its value alone
+        const k = out3((now - t0) / dur); if (now < t0) return requestAnimationFrame(step); const v = p.v * k;
+        wrote = el.textContent = k < 1 ? p.pre + (p.comma ? v.toLocaleString("en", { minimumFractionDigits: p.d, maximumFractionDigits: p.d }) : v.toFixed(p.d)) + p.suf : txt; if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step); }
+    function grow(el, axis, delay) { const o = { x: "left center", xr: "right center", y: "center bottom" }[axis];
+      el.animate([{ transform: axis === "y" ? "scaleY(0)" : "scaleX(0)", transformOrigin: o }, { transform: "none", transformOrigin: o }], { duration: 900, delay, easing: E, fill: "backwards" }); }
+    const recent = new WeakMap();
+    function drawSvg(svg, delay) { const now = performance.now(); if (now - (recent.get(svg) || -1e9) < 500) return; recent.set(svg, now); const els = svg.querySelectorAll("rect,path,line,polyline,circle,polygon"); if (els.length > 700) { svg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay, easing: E, fill: "backwards" }); return; }
+      let i = 0; els.forEach(el => { const cs = getComputedStyle(el), d = delay + Math.min(600, i++ * 8), tag = el.tagName.toLowerCase(); el.style.transformBox = "fill-box";
+        const fill = cs.fill && cs.fill !== "none" && cs.fillOpacity !== "0", stroke = cs.stroke && cs.stroke !== "none";
+        if (tag === "rect" && fill) { const b = el.getBBox(); if (b.width < 2 || b.height < 2 || b.width > svg.viewBox.baseVal.width * .9 && b.height > svg.viewBox.baseVal.height * .9) return; grow(el, b.width > b.height * 1.6 ? "x" : "y", d); }
+        else if ((tag === "path" || tag === "polyline" || tag === "line") && stroke && !fill && el.getTotalLength) { const L = el.getTotalLength(); if (L < 4) return; el.animate([{ strokeDasharray: L, strokeDashoffset: L }, { strokeDasharray: L, strokeDashoffset: 0 }], { duration: 1300, delay: d, easing: E, fill: "backwards" }); }
+        else if (tag === "circle") { el.style.transformOrigin = "center"; el.animate([{ transform: "scale(0)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 650, delay: d + 200, easing: "cubic-bezier(.3,1.5,.5,1)", fill: "backwards" }); }
+        else el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: d, easing: E, fill: "backwards" }); }); }
+    function animate(root) {
+      if (!root || root.offsetParent === null && root !== document.body) return;
+      let k = 0; root.querySelectorAll(cfg.cards).forEach(el => { if (el.offsetParent === null) return; el.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 650, delay: Math.min(500, k++ * 60), easing: E, fill: "backwards" }); });
+      if (cfg.counters) root.querySelectorAll(cfg.counters).forEach((el, i) => countUp(el, 120 + i * 70));
+      (cfg.grow || []).forEach(([sel, axis]) => root.querySelectorAll(sel).forEach((el, i) => grow(el, axis, 150 + Math.min(500, i * 25))));
+      if (cfg.svgs !== false) root.querySelectorAll(cfg.svgs || "svg").forEach((s, i) => { if (s.closest(".fk-section") || s.getBBox && s.clientWidth < 40) return; drawSvg(s, 150 + i * 90); });
+    }
+    FK.count = root => cfg.counters && root.querySelectorAll(cfg.counters).forEach((el, i) => countUp(el, i * 70));
+    FK.reveal = root => { root.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 500, easing: E }); };
+    const panels = () => [...document.querySelectorAll(cfg.panels)];
+    const visible = el => el.offsetParent !== null || getComputedStyle(el).display !== "none" && !el.hidden;
+    const shownBefore = new WeakMap();
+    const check = () => panels().forEach(p => { const v = visible(p); if (v && !shownBefore.get(p)) { animate(p); p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: E }); } shownBefore.set(p, v); });
+    // panels switching, and charts redrawn inside the visible panel (filters, form changes)
+    new MutationObserver(ms => { if (ms.some(m => m.type === "attributes")) setTimeout(check, 0); }).observe(document.querySelector(cfg.root || "main"), { attributes: true, attributeFilter: ["hidden", "class", "style", "aria-hidden"], subtree: true });
+    let pend = new Set(), timer = 0;
+    new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && !n.closest(".fk-section") && visible(n)) pend.add(n); }));
+      if (pend.size && !timer) timer = setTimeout(() => { const ns = [...pend]; pend = new Set(); timer = 0;
+        const svgSel = cfg.svgs === false ? null : cfg.svgs || "svg";
+        ns.filter(n => !ns.some(o => o !== n && o.contains(n))).forEach(n => { if (svgSel && n.matches && n.matches(svgSel)) drawSvg(n, 0); else { (cfg.grow || []).forEach(([sel, axis]) => n.querySelectorAll && n.querySelectorAll(sel).forEach((el, i) => grow(el, axis, Math.min(400, i * 20)))); svgSel && n.querySelectorAll && n.querySelectorAll(svgSel).forEach(s => drawSvg(s, 0)); if (cfg.counters && n.querySelectorAll) n.querySelectorAll(cfg.counters).forEach((el, i) => countUp(el, i * 50)); } }); }, 30); })
+      .observe(document.querySelector(cfg.root || "main"), { childList: true, subtree: true });
+    // header figures and the first panel
+    if (cfg.header) document.querySelectorAll(cfg.header).forEach((el, i) => countUp(el, 300 + i * 120));
+    setTimeout(() => { panels().forEach(p => shownBefore.set(p, false)); check(); }, 0);
+  };
+})();
+
+</script>
+<script>
+/* Story films: Canada Post Turnaround Analytics */
+(function () {
+  const P = { indigo: "#3B4A9C", indigoL: "#8F9CF0", coral: "#EE8A6C", coralD: "#D4603F", gold: "#D9B45F", good: "#5FBF8A", goodD: "#2F7D55", cream: "#F7F2E7", dim: "rgba(247,242,231,.18)" };
+  const theme = { brand: "Canada Post Turnaround Analytics", bg: ["#1E2350", "#0B0E2A"], ink: P.cream, muted: "rgba(247,242,231,.66)", accent: P.coral, good: P.good, bad: P.coral, gold: P.gold,
+    card: "rgba(255,255,255,.06)", head: "'Playfair Display', Georgia, serif", body: "'Source Sans 3', 'Segoe UI', sans-serif", root: 155.6,
+    acts: ["The route", "The change", "The payoff"], actColors: [P.indigo, P.coralD, P.goodD] };
+  const env = (g, K, x, y, s = 1, a = 1) => { g.save(); g.globalAlpha *= a; g.translate(x, y); g.scale(s, s); g.fillStyle = P.cream; g.fillRect(-9, -6, 18, 12); g.strokeStyle = P.coralD; g.lineWidth = 1.4; g.beginPath(); g.moveTo(-9, -6); g.lineTo(0, 1); g.lineTo(9, -6); g.stroke(); g.restore(); };
+  const street = (g, K, a) => { g.save(); g.globalAlpha = a; g.fillStyle = "#2a2f5e"; g.fillRect(0, 318, 960, 46); g.strokeStyle = "rgba(247,242,231,.4)"; g.setLineDash([22, 18]); g.lineWidth = 2; g.beginPath(); g.moveTo(0, 341); g.lineTo(960, 341); g.stroke(); g.setLineDash([]);
+    g.fillStyle = "#353b70"; g.fillRect(0, 300, 960, 18); g.restore(); };
+  const HX = k => 120 + k * 76;
+
+  const f1 = { id: "door", title: "Door to door", sub: "4.0M addresses still get mail at the door",
+    acts: ["Every day a letter carrier walks to each door. 4.0 million of Canada's 14.8 million delivery points still get mail this way.",
+      "Community mailboxes move that walk to the resident. On real streets in Calgary, Regina and Montreal, the average walk is 94 to 116 metres.",
+      "Daily delivery cost falls 78 to 82% in those neighbourhoods. Nationally, the model puts the saving at $487 million a year."],
+    say: ["Every day a letter carrier walks to each door. 4 million of Canada's 14.8 million delivery points still get mail this way.",
+      "Community mailboxes move that walk to the resident. On real streets in Calgary, Regina and Montreal, the average walk is 94 to 116 metres.",
+      "Daily delivery cost falls 78 to 82 percent in those neighbourhoods. Nationally, the model puts the saving at 487 million dollars a year."],
+    cues: [[1, "tick"], [1.8, "tick"], [2.6, "tick"], [3.4, "tick"], [4.2, "tick"], [5, "tick"], [8.6, "pop"], [9.4, "whoosh"], [16.4, "rise"], [18.6, "coin"], [19.4, "coin"], [21.4, "resolve"]],
+    bed: t => ({ pad: .72, air: .22 }),
+    draw(g, t, K) { K.bg(g, t); const a0 = t < 16.4 ? 1 : 1 - K.seg(t, 16.4, 17);
+      if (a0 > 0) { street(g, K, a0);
+        for (let k = 0; k < 10; k++) K.house(g, HX(k), 300, 1.35, k % 3 ? "#4b54a0" : "#5a62ad", { alpha: a0, door: "rgba(212,96,63,.8)" });
+        if (t < 8.5) { const p = Math.max(0, (t - .6) / 7.4) * 10, k = Math.min(9, Math.floor(p)), f = p - Math.floor(p), x = HX(k) + (f < .5 ? 0 : (f - .5) * 2 * 76);
+          const y = 330 - Math.sin(Math.min(1, f * 2) * Math.PI) * 26; K.person(g, x, y, 1.05, P.coral, { walk: t * 10, hat: P.indigo, alpha: a0 });
+          for (let j = 0; j < 10; j++) if (p > j + .25) env(g, K, HX(j), 270, .8, a0); }
+        if (t >= 8.5) { const b = K.seg(t, 8.5, 9.3); K.mailbox(g, 880, 318, 1.15 * b, P.coralD);
+          for (let j = 0; j < 10; j++) { const m = K.seg(t, 9.4 + j * .12, 10.6 + j * .12); if (m < 1) env(g, K, K.lerp(HX(j), 880, m), 270 - Math.sin(m * Math.PI) * 60, .8, a0); }
+          g.save(); g.globalAlpha = a0 * K.seg(t, 11, 12); g.setLineDash([4, 6]); g.strokeStyle = P.gold; g.lineWidth = 2; [6, 7, 8, 9].forEach(j => { g.beginPath(); g.moveTo(HX(j), 312); g.quadraticCurveTo((HX(j) + 880) / 2, 296, 870, 312); g.stroke(); }); g.restore();
+          K.text(g, "94–116 m", 760, 230, { size: 30, face: "head", weight: 700, color: P.gold, alpha: a0 * K.seg(t, 11.6, 12.4) }); K.text(g, "average walk to the box", 760, 254, { size: 15, color: P.cream, alpha: a0 * K.seg(t, 11.6, 12.4) }); }
+        if (t < 8.5) { K.big(g, K.count(t, .6, 5, 0, 4).toFixed(1) + "M", 110, 170, { size: 84, color: P.cream, alpha: a0 }); K.text(g, "of 14.8M delivery points get door-to-door mail", 114, 200, { size: 17, color: theme.muted, alpha: a0 }); } }
+      if (t >= 16.4) { const a = K.seg(t, 16.6, 17.4);
+        K.label(g, "Daily delivery cost, case-study neighbourhoods", 120, 140, { alpha: a, color: P.cream });
+        const r = K.seg(t, 17.4, 19.6); K.text(g, "Door to door", 120, 186, { size: 16, color: P.cream, alpha: a }); K.bar(g, 120, 196, 420, 26, 1, "rgba(247,242,231,.5)");
+        K.text(g, "Community mailboxes", 120, 256, { size: 16, color: P.cream, alpha: a }); K.bar(g, 120, 266, 420, 26, 1 - .8 * r, P.good);
+        K.text(g, "−" + Math.round(78 * r) + " to " + Math.round(82 * r) + "%", 120 + 420 * (1 - .8 * r) + 16, 286, { size: 22, face: "head", weight: 700, color: P.good, alpha: a * r });
+        K.card(g, 620, 140, 280, 200, { alpha: K.seg(t, 18.4, 19.2), fill: "rgba(11,14,42,.85)", stroke: "rgba(238,138,108,.5)" });
+        K.big(g, "$" + Math.round(K.count(t, 18.6, 20.6, 0, 487)) + "M", 760, 236, { size: 64, align: "center", color: P.coral, alpha: K.seg(t, 18.4, 19.2) });
+        K.text(g, "a year, nationally", 760, 266, { size: 16, align: "center", color: P.cream, alpha: K.seg(t, 18.4, 19.2) });
+        K.text(g, "Government estimate: close to $400M", 760, 304, { size: 13, align: "center", color: theme.muted, alpha: K.seg(t, 19.4, 20) }); }
+    } };
+
+  const f2 = { id: "waves", title: "Three waves", sub: "83,700 mailbox sites; $719M paid back in 1.5 years",
+    acts: ["Converting 4 million addresses takes 83,700 mailbox sites, rolled out in three waves of about 1.33 million addresses each.",
+      "The highest-priority areas go first: the biggest savings, the fewest accommodation requests and no equity flag.",
+      "One-time capital of $719 million pays back in about a year and a half."],
+    say: ["Converting 4 million addresses takes 83,700 mailbox sites, rolled out in three waves of about 1.33 million addresses each.",
+      "The highest-priority areas go first: the biggest savings, the fewest accommodation requests, and no equity flag.",
+      "One-time capital of 719 million dollars pays back in about a year and a half."],
+    cues: [[1, "ping"], [3.4, "ping"], [5.8, "ping"], [8.6, "whoosh"], [10, "pop"], [11.2, "pop"], [12.4, "pop"], [16.4, "rise"], [20, "chime"], [21.6, "resolve"]],
+    bed: t => ({ pad: .78, air: .12 }),
+    draw(g, t, K) { K.bg(g, t); const cols = 22, rows = 10, x0 = 80, y0 = 120, s = 22;
+      if (t < 16.4) { const a = 1 - K.seg(t, 15.7, 16.4), prio = K.seg(t, 8.8, 10.4);
+        for (let i = 0; i < cols * rows; i++) { const c = i % cols, r = Math.floor(i / cols), sc = K.rand(i * 2.3), w = sc < .33 ? 0 : sc < .66 ? 1 : 2, on = K.seg(t, .8 + w * 2.4 + K.rand(i) * 1.2, 1.4 + w * 2.4 + K.rand(i) * 1.2);
+          const col = [P.indigoL, P.coral, P.gold][w], x = x0 + c * s, y = y0 + r * s;
+          g.save(); g.globalAlpha = a * (.25 + .75 * on) * (t > 8.8 ? 1 - .55 * prio * (w ? 1 : 0) : 1); g.fillStyle = on > 0 ? col : P.dim; K.rr(g, x, y, s - 4, s - 4, 3); g.fill(); g.restore(); }
+        const lg = a * (1 - K.seg(t, 8.6, 9.4));
+        ["Wave 1", "Wave 2", "Wave 3"].forEach((l, k) => { const r = K.seg(t, 1 + k * 2.4, 2 + k * 2.4); K.dot(g, 620, 160 + k * 46, 8, [P.indigoL, P.coral, P.gold][k], lg * r);
+          K.text(g, l + " · ≈1.33M addresses", 640, 166 + k * 46, { size: 17, color: P.cream, alpha: lg * r }); });
+        K.big(g, Math.round(K.count(t, .8, 7.4, 0, 83700)).toLocaleString("en"), 620, 340, { size: 52, color: P.coral, alpha: lg }); K.text(g, "community mailbox sites", 622, 366, { size: 16, color: P.cream, alpha: lg });
+        if (t > 9.6) [["Biggest savings", "↑"], ["Fewest accommodation requests", "↓"], ["No equity flag", "✓"]].forEach(([l, ic], k) => { const r = K.seg(t, 10 + k * 1.2, 10.8 + k * 1.2);
+          K.card(g, 600, 140 + k * 64, 300, 50, { alpha: a * r, fill: "rgba(11,14,42,.9)", stroke: "rgba(143,156,240,.5)", r: 25 });
+          K.text(g, ic, 626, 172 + k * 64, { size: 20, weight: 700, color: P.gold, alpha: a * r }); K.text(g, l, 652, 171 + k * 64, { size: 16, color: P.cream, alpha: a * r }); }); }
+      if (t >= 16.4) { const a = K.seg(t, 16.4, 17.2), X = v => 140 + v * 230, Y = v => 380 - v * .16;
+        K.label(g, "Cumulative savings vs one-time capital", 140, 128, { alpha: a, color: P.cream });
+        g.save(); g.globalAlpha = a; g.strokeStyle = "rgba(247,242,231,.35)"; g.lineWidth = 1; g.beginPath(); g.moveTo(140, 380); g.lineTo(860, 380); g.stroke();
+        [0, 1, 2, 3].forEach(y => K.text(g, y + " yr", X(y), 404, { size: 13, align: "center", color: theme.muted, alpha: a }));
+        g.setLineDash([8, 6]); g.strokeStyle = P.coral; g.lineWidth = 2.5; g.beginPath(); g.moveTo(140, Y(719)); g.lineTo(140 + 690 * K.seg(t, 16.8, 18), Y(719)); g.stroke(); g.setLineDash([]);
+        const r = K.seg(t, 17.6, 20.4); g.strokeStyle = P.good; g.lineWidth = 4; g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(3 * r), Y(487 * 3 * r)); g.stroke(); g.restore();
+        K.text(g, "Capital $719M", 864, Y(719) - 10, { size: 15, align: "right", color: P.coral, alpha: a, weight: 700 });
+        K.text(g, "Savings $487M a year", X(3 * r) - 6, Y(487 * 3 * r) - 10, { size: 15, align: "right", color: P.good, alpha: a * r, weight: 700 });
+        if (t > 20) { const k = K.seg(t, 20, 20.6); K.ring(g, X(1.48), Y(719), 14 * k, P.gold, 1, 3); K.text(g, "paid back in ≈1.5 years", X(1.48), Y(719) - 26, { size: 20, face: "head", weight: 700, align: "center", color: P.gold, alpha: k }); } }
+    } };
+
+  const f3 = { id: "winback", title: "Win back the parcels", sub: "Call the riskiest 10%, reach 77% of leavers",
+    acts: ["In 2025 parcel volume fell by 79 million pieces, a third, as business shippers moved to other carriers during the labour disruption.",
+      "A churn model scores every business customer. Calling the riskiest 10% reaches 77% of those about to leave. These customers are simulated.",
+      "Each call carries a retention offer matched to why that customer is drifting, from a sales list ranked by expected value."],
+    say: ["In 2025, parcel volume fell by 79 million pieces, a third, as business shippers moved to other carriers during the labour disruption.",
+      "A churn model scores every business customer. Calling the riskiest 10 percent reaches 77 percent of those about to leave. These customers are simulated.",
+      "Each call carries a retention offer matched to why that customer is drifting, from a sales list ranked by expected value."],
+    cues: [[.6, "drop"], [8.6, "whoosh"], [10.6, "rise"], [12.8, "ping"], [16.6, "ping"], [17.8, "ping"], [19, "ping"], [21.4, "resolve"]],
+    bed: t => ({ pad: .76, air: .15, tick: t < 7 ? 3 : 0 }),
+    draw(g, t, K) { K.bg(g, t);
+      if (t < 8.5) { const a = 1 - K.seg(t, 7.7, 8.4);
+        g.save(); g.globalAlpha = a; g.fillStyle = "#2a2f5e"; g.fillRect(60, 330, 840, 14); g.restore();
+        K.card(g, 70, 230, 150, 100, { alpha: a, fill: P.coralD, r: 6 }); K.text(g, "POST", 145, 290, { size: 22, weight: 800, align: "center", color: "#fff", alpha: a, track: 3 });
+        K.card(g, 740, 230, 150, 100, { alpha: a, fill: "#5a5f7d", r: 6 }); K.text(g, "OTHER CARRIERS", 815, 286, { size: 13, weight: 700, align: "center", color: "#fff", alpha: a });
+        for (let i = 0; i < 14; i++) { const p = ((t * .32 + i / 14) % 1); if (t < .6) break; const x = 230 + p * 500; K.card(g, x, 300 - (i % 2) * 18, 26, 22, { alpha: a * Math.min(1, p * 6) * Math.min(1, (1 - p) * 6), fill: "#c9a46a", r: 3, shadow: false }); }
+        K.big(g, "−" + Math.round(K.count(t, .6, 5, 0, 79)) + "M", 480, 200, { size: 80, align: "center", color: P.coral, alpha: a }); K.text(g, "parcels in 2025 (−32.6%)", 480, 228, { size: 17, align: "center", color: P.cream, alpha: a }); }
+      if (t >= 8.5 && t < 16.4) { const a = K.seg(t, 8.5, 9.2) * (1 - K.seg(t, 15.7, 16.4)), X = v => 120 + v * 360, Y = v => 400 - v * 260;
+        g.save(); g.globalAlpha = a; g.strokeStyle = "rgba(247,242,231,.35)"; g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(1), Y(0)); g.moveTo(X(0), Y(0)); g.lineTo(X(0), Y(1)); g.stroke();
+        g.setLineDash([5, 6]); g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(1), Y(1)); g.stroke(); g.setLineDash([]);
+        const r = K.seg(t, 10.6, 13); g.strokeStyle = P.coral; g.lineWidth = 3.5; g.beginPath(); for (let k = 0; k <= 60 * r; k++) { const x = k / 60, y = Math.min(1, 1 - Math.pow(1 - x, 13.5)); k ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); } g.stroke(); g.restore();
+        K.text(g, "share of customers called →", X(1), 426, { size: 13, align: "right", color: theme.muted, alpha: a }); K.text(g, "leavers reached", X(0) + 8, Y(1) - 8, { size: 13, color: theme.muted, alpha: a });
+        if (t > 12.8) { const k = K.seg(t, 12.8, 13.4); K.dot(g, X(.1), Y(.77), 8 * k, P.gold); K.text(g, "10% called → 77% reached", X(.1) + 16, Y(.77) - 10, { size: 18, weight: 700, color: P.gold, alpha: k }); }
+        for (let i = 0; i < 120; i++) { const c = i % 12, rw = Math.floor(i / 12), risky = i < 12; K.dot(g, 600 + c * 24, 150 + rw * 24, 7, risky && t > 10 ? P.coral : P.dim, a); }
+        K.label(g, "Customers, ranked by risk", 600, 130, { alpha: a, color: P.cream }); K.text(g, "AUC 0.89 out of time", 600, 420, { size: 14, color: theme.muted, alpha: a }); }
+      if (t >= 16.4) { const a = K.seg(t, 16.4, 17.2);
+        K.label(g, "Today's call list", 140, 132, { alpha: a, color: P.coral });
+        [["Volume falling three months running", "Account review + volume pricing"], ["Late deliveries during the strike", "On-time commitment"], ["Price-sensitive after the January increase", "Rate offer"]].forEach(([why, off], k) => {
+          const r = K.seg(t, 16.6 + k * 1.2, 17.6 + k * 1.2), y = 150 + k * 82; K.card(g, 140 + (1 - r) * 200, y, 680, 66, { alpha: a * r, fill: "rgba(11,14,42,.88)", stroke: "rgba(238,138,108,.4)" });
+          K.phone(g, 176 + (1 - r) * 200, y + 52, .9, P.cream, r < 1 ? .9 : .35 + .2 * Math.sin(t * 8), P.coral);
+          K.text(g, why, 210 + (1 - r) * 200, y + 28, { size: 16, color: P.cream, alpha: a * r, weight: 600 }); K.text(g, "→ " + off, 210 + (1 - r) * 200, y + 50, { size: 15, color: P.good, alpha: a * r }); }); }
+    } };
+
+  window.CPOST_FILMS = { theme, films: [f1, f2, f3] };
+})();
+
+</script>
+<script>
+/* wiring: films tab and motion for Canada Post Turnaround Analytics */
+(function () {
+  const nav = document.getElementById("tabs");
+  FilmKit.motion({ root: "main", panels: "main section:not(.fk-section)", cards: ".tile,.card,.banner", counters: ".tile .v", svgs: false });
+  FilmKit.mount(Object.assign({}, window.CPOST_FILMS, {
+    slug: "canada-post", nav, tabSel: "button", panels: "main section:not(.fk-section)", parent: document.querySelector("main"), scroll: false,
+    head: `<h2>Story films</h2><p class="sub">Three short films, each in three acts: the route as it runs today, the change, and what it saves or wins back. Play them with sound and a narrator.</p>`,
+    makeTab: () => { const b = document.createElement("button"); b.dataset.t = "films"; b.textContent = "Story films"; return b; },
+    activate: (el, on) => el.setAttribute("aria-selected", on ? "true" : "false"),
+    others: () => [...nav.querySelectorAll("button:not([data-t=films])")],
+    ui: { surface: "var(--surface)", line: "var(--border)", ink: "var(--ink)", muted: "var(--muted)", accent: "var(--band)", head: "var(--serif)", font: "var(--sans)", radius: "2px" },
+  }));
+})();
+
+</script>
+<!-- FILMKIT:END -->
+</body></html>"""

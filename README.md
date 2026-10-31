@@ -133,7 +133,7 @@ Not used: `hhe-householder-elite-data-samples.zip` (the same counts at postal-co
 
 | File | What it is |
 |---|---|
-| `dashboard.html` | Interactive dashboard: Q2 2026 position, delivery network, route optimizer, churn, win-back, method |
+| `dashboard.html` | Interactive dashboard: Q2 2026 position, delivery network, route optimizer, churn, win-back, method, and three narrated story films (door-to-door delivery, the three conversion waves, parcel win-back) with synthesized sound; panels and figures animate in unless the viewer prefers reduced motion |
 | `delivery_conversion_plan.csv` | Per FSA: points by mode and source, door candidates and share, accommodation, savings, capital, payback, CMB sites, LC routes, main depot, equity flag, wave, priority, parcel demand, density |
 | `delivery_by_province.csv`, `delivery_summary.json` | Province roll-up; national totals and calibration |
 | `route_optimization.json` | Mailbox sites, routes and before/after costs for the case-study FSAs, with Canada Post route counts and depot |
