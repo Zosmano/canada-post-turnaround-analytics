@@ -15,7 +15,7 @@ data products:
 
 Explore the full analysis in your browser: Q2 2026 position, delivery network map, route optimizer, churn early warning and win-back targets.
 
-[![Live dashboard](https://img.shields.io/badge/Live_dashboard-D4603F?style=for-the-badge)](https://claude.ai/artifact/J7girjpym3SAGt3zXGScmi)
+[![Live dashboard](https://img.shields.io/badge/Live_dashboard-D4603F?style=for-the-badge)](https://zosmano.github.io/canada-post/)
 [![Python](https://img.shields.io/badge/Python_pipeline-3B4A9C?style=for-the-badge&logo=python&logoColor=white)](#run-it)
 [![Dashboards](https://img.shields.io/badge/6_dashboards-B98B36?style=for-the-badge)](#dashboards)
 
